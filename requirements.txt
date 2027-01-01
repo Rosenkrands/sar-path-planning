@@ -2,7 +2,8 @@ pandas
 numpy
 scipy
 dijkstar
-sklearn
+scikit-learn
 matplotlib
 pytictoc
-docplex
+# Only for the exact method (class Cplex), which also needs IBM ILOG CPLEX:
+# docplex
