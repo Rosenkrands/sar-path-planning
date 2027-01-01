@@ -687,7 +687,7 @@ class MapGenerator:
         try:
             os.mkdir(dest_path)
         except:
-            print('Creation of the directory f{dest_path} failed')
+            print(f'Creation of the directory {dest_path} failed')
 
         filename = instance_id + '_' + str(self.map_dim[0]) + 'x' + str(self.map_dim[0]) + '.txt'
         try:
@@ -696,6 +696,8 @@ class MapGenerator:
             np.savetxt(os.path.join(dest_path,'difficulty_' + str(self.difficulty)), self.targets, fmt='%d')
         except:
             print('Creation of txt files failed')
+
+        return dest_path
 
 ### TESTING ###
 # reps = 500

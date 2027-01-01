@@ -29,7 +29,7 @@ def memoize(f):
     return wrapper
 
 def get_figsize(textwidth=443.863, wf=0.5, hf=(5.**0.5-1.0)/2.0):
-    """
+    r"""
     Used to find a good figsize for matplotlib plots to be used in latex report.
     Parameters:
     - wf [float]:  width fraction in columnwidth units

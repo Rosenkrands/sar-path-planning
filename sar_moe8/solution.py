@@ -8,6 +8,7 @@ import os
 from matplotlib.collections import LineCollection
 from matplotlib import colors
 import time
+import copy
 
 if os.path.basename(os.getcwd()) == 'sar_moe8':
     os.chdir('../')
@@ -16,14 +17,10 @@ from sar_moe8.map import Map
 from sar_moe8.utils import PrintProgressBar
 
 from functools import reduce
-from docplex.mp.model import Model
 from dijkstar import Graph, find_path
 
 # Timing
 from pytictoc import TicToc
-
-WORK_DIR = '//math.aau.dk/ProjectGroups/f21moe8or'
-MAP_DIR = os.path.join(WORK_DIR, 'maps')
 
 ######################## helper functions ########################
 
@@ -334,6 +331,7 @@ class Cplex(Solution):
         #     s = list(iterable)
         #     return chain.from_iterable(combinations(s, r) for r in range(len(s)+1))
         
+        from docplex.mp.model import Model # only needed here, as it requires CPLEX
         mdl = Model(name='cplex-solution')
 
         for k in vehicles:
@@ -614,11 +612,11 @@ class Greedy(Solution):
                         max_obj_nodes = [feasible_nodes[i] for i in range(len(dists)) if obj_list[i] >= max_obj]
                         # choose randomly between the nodes with equal obj_value
                         if np.random.rand() < random_choice:
-                            choice = np.random.choice(range(len(feasible_nodes)), size=1)
+                            choice = np.random.choice(range(len(feasible_nodes)))
                             indx = self._delta_plus_nodes[tail].index(feasible_nodes[int(choice)])
                             
                         else:
-                            choice = np.random.choice(range(len(max_obj_nodes)), size=1)
+                            choice = np.random.choice(range(len(max_obj_nodes)))
                             indx = self._delta_plus_nodes[tail].index(max_obj_nodes[int(choice)])
 
                         next_arc = self._delta_plus[tail][indx]
@@ -680,7 +678,7 @@ class Greedy(Solution):
                         max_obj = max(obj_list)
                         max_obj_nodes = [feasible_nodes[i] for i in range(len(dists)) if obj_list[i] == max_obj]
                         # choose randomly between the nodes with equal obj_value
-                        choice = np.random.choice(range(len(max_obj_nodes)), size=1)
+                        choice = np.random.choice(range(len(max_obj_nodes)))
                         indx = self._delta_plus_nodes[tail].index(max_obj_nodes[int(choice)])
 
                         next_arc = self._delta_plus[tail][indx]

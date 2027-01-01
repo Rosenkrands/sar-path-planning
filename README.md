@@ -1,82 +1,69 @@
-# Introduction to the repository
-The purpose of this repo is to share code and results from simulation studies done for the project. 
-The code will not be runnable as is, some paths are hard coded among other potential issues.
-The meaning behind including the code is to show how the implementation was done, and can maybe help in understanding the algorithm implementation.
+# Search and Rescue Path Planning
 
-However if you want to try and run some of the code, we included requirements in `./requirements.txt`. 
-To use the exact solution approach, it is a prerequisite that IBM ILOG CPLEX is installed (this is paid software, although there is a free academic tier).
+Someone is missing, and a few drones with limited range have to search the most likely places first. Which routes should they fly?
+This project compares three ways of planning the routes, in Python.
 
-# Code
-The actual implementation of the map generator and solution methods lies in the `sar_moe8` directory (which is structured as a Python package).
-We took an Object-Oriented approach to the implementation, the structure of the package is as follows:
-- `map.py` Includes two classes related to generating and instantiating map instances
-  - `class MapGenerator` Generate a score map and save the scores, target locations and difficulty, as `txt` files, in the `maps` directory.
-  - `class Map` Loads a map instance from the `maps` directory and includes methods to generate the network structure, plotting a heatmap etc.
-- `solution.py` Includes classes related to generating solutions using different methods.
-  - `class Solution` is a base class from which the different solution approaches will inherit, it includes various plotting methods for visualizing the solutions found.
-  - `Class Cplex` the exact solution methods based on the IBM ILOG CPLEX Python API.
-  - `Class Greedy` the greedy heuristic.
-  - `Class HillClimbing` improves an existing solution using different operators in a hillclimbing fashion.
-  - `Function GRASP` performs the Greedy Randomized Adaptive Search Procedure for a fixed number of iterations.
-  - `Function GRASP_single_iter` performs a single GRASP iteration.
-- `utils.py` Includes various functions used printing a command-line progress bar etc.
+It was made as an 8th semester project in Mathematics-Economics at Aalborg University in 2021.
 
-# Demonstration
-In this section a small example will demonstrate how to use map generation and solution methods.
+Where to search | Routes for two drones
+:--------------:|:--------------------:
+![Heat map of the search area](demonstration/map_plot.png) | ![Two routes through the search area](demonstration/grasp_solution.png)
 
-First of all we need to import the functions and classes from the sar_moe8 package.
-```python
-from sar_moe8.map import MapGenerator, Map
-from sar_moe8.solution import Greedy, HillClimbing, GRASP
+Bright squares are the most likely places. The red dots are the people to find, which the drones don't know about beforehand.
+
+## Results
+
+Each method solved 9 maps 30 times. The score is how much of the likely area the drones cover.
+
+Method | Score compared with greedy | Average time
+:------|---------------------------:|------------:
+Greedy: always fly to the best nearby square | | 2 seconds
+Hill climbing: improve the greedy route step by step | +10% | 80 seconds
+GRASP: improve many randomised greedy routes and keep the best | +16% | 4.6 minutes
+
+GRASP scored best on all 9 maps. Its advantage over greedy ranged from 4% to 41%.
+The numbers are in `benchmark_results.csv`.
+
+## Try it
+
 ```
-Having done this we can now generate a map instance to work on in this demonstration, we choose to generate a quadratic map of size 20. This generated map object has methods to plot both the heatmap as well as a network representation. Lastly it has a method to save it in the map directory.
-```python
-map_inst = MapGenerator(map_dim=(20,20))
-map_inst.plot()
-map_inst.plot_flows(nghbr_lvl=1, show_nodes=True, plot_base=False)
-map_inst.save()
+pip install -r requirements.txt
+python demonstration.py
 ```
-Heat map             | Network Representation
-:-------------------:|:------------------:
-![map_plot](/demonstration/map_plot.png) | ![flow_plot](/demonstration/flow_plot.png)
 
-After the generated map instance have been saved we can load it in as a Map object with the Map class. Each generated map will have an associated id, so if you are redoing this demonstration you will have to change the id to your specific one. Having loaded the map instance we can then proceed to solve it using the greedy approach. The greedy solution object has a method to plot the solution. The color of the line correspond to each specific UAV.
+The demonstration makes a random map and solves it with all three methods, in less than a minute. This is the main part of it:
+
 ```python
-map_inst = Map('maps/1c91fb') # change to the generated map instance
+generated = MapGenerator(map_dim=(20, 20), centers=4)
+map_inst = Map(generated.save())
+
 greedy = Greedy(map_inst, min_score=1, nghbr_lvl=1)
-greedy.solve(L=75, num_vehicles = 2, use_centroids=True, rcl=.9)
-greedy.plot(single_ax=True)
-```
-![greedy_solution](/demonstration/greedy_solution.png)
+greedy.solve(L=75, num_vehicles=2, use_centroids=True, rcl=.9)
 
-From the greedy solution we can go on and use the hillclimbing approach to improve on this, which yield the following paths.
-```python
 hillclimb = HillClimbing(map_inst, greedy, min_score=1, nghbr_lvl=1)
 hillclimb.solve(L=75)
-hillclimb.plot(single_ax=True)
+
+grasp = GRASP(map_inst, n_iter=10, rcl=.9, nghbr_lvl=1, num_vehicles=2, L=75, use_centroids=True)
 ```
-![hillclimbing_solution](/demonstration/hillclimbing_solution.png)
 
-Lastly we can use the GRASP algorithm with 10 iterations and plot the paths generated for each UAV.
-```python
-grasp = GRASP(
-    map_inst,
-    n_iter = 10, 
-    rcl=.9, 
-    nghbr_lvl=1, 
-    num_vehicles=2, 
-    L=75,
-    use_centroids=True
-)
-grasp.plot(single_ax=True)
-```
-![grasp_solution](/demonstration/grasp_solution.png)
+`L` is the range of each drone, and `nghbr_lvl` is how far it can fly in one step.
 
-The full demonstration script is also available at `./demonstration.py`.
+Greedy | Hill climbing | GRASP
+:-----:|:-------------:|:----:
+![Greedy routes](demonstration/greedy_solution.png) | ![Hill climbing routes](demonstration/hillclimbing_solution.png) | ![GRASP routes](demonstration/grasp_solution.png)
 
-# Results
-There are two files in the results directory:
-- `factorial-design-best-after-5.csv`
-  - This file includes the best cumulative score obtained after running GRASP for 5 minutes per map_id and parameter combination.
-- `parameter_tuning.csv`
-  - This file includes a row for each time the cumulative score improved per problem feature combination (map_id - min_score - num_uavs - range) and parameter combination (rcl - nghbr_lvl - use_centroids - tsp_operator). 
+## Repository
+
+- `sar_moe8/map.py`: makes and loads maps, and turns them into a network the drones can fly in
+- `sar_moe8/solution.py`: the solution methods. `Cplex` finds the exact best routes, and needs `docplex` and IBM ILOG CPLEX
+- `maps/`: the 9 maps used in the results
+- `benchmark.py`, `run_grasp.py`: the scripts behind the results
+- `results/`: tuning of the GRASP settings
+  - `factorial-design-best-after-5.csv`: best score after 5 minutes, for each map and setting
+  - `parameter_tuning.csv`: a row for each time the score improved, for each problem and setting
+
+Related projects: [dz](https://github.com/Rosenkrands/dz) divides an area into zones and updates the routes in flight, and [zav](https://github.com/Rosenkrands/zav) uses zones to keep drones apart.
+
+## License
+
+[MIT](LICENSE)
